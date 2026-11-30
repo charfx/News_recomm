@@ -30,9 +30,43 @@ function initialValue(algo, name, spec) {
 }
 
 // ---------- 2. Rendu d'une carte algorithme ----------
+const TYPE_LABELS = { news: "Articles", video: "Vidéos" };
+
+// Valeur lisible : 0.01 -> « 0,01 », chaînes telles quelles
+function formatAny(value) {
+  return typeof value === "number"
+    ? value.toLocaleString("fr-FR", { maximumFractionDigits: 4 })
+    : String(value);
+}
+
+// Paramètres RÉELS (API) : { nom: { value, label, help } } -> liste en lecture seule
+function renderRealParams(entries) {
+  return `
+    <dl class="param-list">
+      ${entries.map(([name, spec]) => `
+        <div class="param-item">
+          <dt>${escapeHtml(spec.label || name)}${spec.help ? `<span class="param-help">${escapeHtml(spec.help)}</span>` : ""}</dt>
+          <dd><code>${escapeHtml(formatAny(spec.value))}</code></dd>
+        </div>`).join("")}
+    </dl>`;
+}
+
+// État en direct : { libellé: valeur }
+function renderStatus(status) {
+  const entries = Object.entries(status || {});
+  if (!entries.length) return "";
+  return `
+    <h4 class="algo-sub">État en direct</h4>
+    <dl class="algo-status">
+      ${entries.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(formatAny(v))}</dd></div>`).join("")}
+    </dl>`;
+}
+
 function renderParams(algo) {
   const entries = Object.entries(algo.parameters || {});
   if (!entries.length) return `<p class="params-none">Aucun paramètre réglable.</p>`;
+  // Données réelles : valeurs effectives, non modifiables depuis cette page
+  if (entries.every(([, spec]) => spec && "value" in spec)) return renderRealParams(entries);
 
   return entries.map(([name, spec]) => {
     const inputId = `p-${algo.id}-${name}`;
@@ -65,9 +99,15 @@ function renderList(items, tag, cls) {
 function renderAlgoCard(algo) {
   const isActive = state.active && state.active.algorithm === algo.id;
   const sources = algo.sources || [];
+  const types = (algo.item_types || []).map(t => TYPE_LABELS[t] || t);
   let badge = "";
   if (isActive) badge = `<span class="badge badge--active">Actif</span>`;
   else if (!algo.available) badge = `<span class="badge badge--off">Non disponible</span>`;
+
+  // Paramètres réels = lecture seule : le bouton active l'algorithme (même effet que le sélecteur de l'accueil)
+  const realParams = Object.values(algo.parameters || {}).every(spec => spec && "value" in spec);
+  let action = isActive ? "Appliquer les réglages" : "Activer";
+  if (realParams) action = isActive ? "Algorithme actif" : "Activer pour tous les lecteurs";
 
   return `
     <article class="algo-card${isActive ? " is-active" : ""}" data-algo="${escapeHtml(algo.id)}">
@@ -76,6 +116,7 @@ function renderAlgoCard(algo) {
         ${badge}
       </div>
       <p class="algo-meta">Identifiant <code>${escapeHtml(algo.id)}</code> · version ${escapeHtml(algo.version || "—")}</p>
+      ${types.length ? `<p class="algo-types">${types.map(t => `<span class="type-chip">${escapeHtml(t)}</span>`).join("")}</p>` : ""}
       <p class="algo-summary">${escapeHtml(algo.summary)}</p>
 
       <h4 class="algo-sub">Étapes</h4>
@@ -87,12 +128,14 @@ function renderAlgoCard(algo) {
       <h4 class="algo-sub">Limites</h4>
       ${renderList(algo.limitations, "ul", "algo-limits")}
 
-      <h4 class="algo-sub">Paramètres</h4>
+      <h4 class="algo-sub">Paramètres${realParams ? " (valeurs utilisées)" : ""}</h4>
       ${renderParams(algo)}
+
+      ${renderStatus(algo.status)}
 
       <div class="algo-actions">
         <button class="btn btn--primary js-activate" type="button"
-                ${algo.available ? "" : "disabled"}>${isActive ? "Appliquer les réglages" : "Activer"}</button>
+                ${algo.available && !(realParams && isActive) ? "" : "disabled"}>${action}</button>
         ${sources.length ? `<button class="btn js-code" type="button" aria-expanded="false">Voir le code</button>` : ""}
       </div>
       <div class="code-viewer" hidden></div>
@@ -100,7 +143,28 @@ function renderAlgoCard(algo) {
 }
 
 // ---------- 3. Rendu des familles ----------
+// Règles communes à tous les algorithmes (reco_config.py), fournies par l'API
+function renderRules() {
+  const el = document.getElementById("pipeline-rules");
+  const r = state.rules;
+  if (!el || !r) return;
+  const tw = Object.entries(r.type_weight || {})
+    .map(([t, w]) => `${TYPE_LABELS[t] || t} × ${formatAny(w)}`).join(" · ");
+  const active = findAlgo(state.active && state.active.algorithm);
+  el.innerHTML = `
+    <p class="rules-active">Algorithme actif : <strong>${escapeHtml(active ? active.name : "—")}</strong>
+      — appliqué aux articles et aux vidéos de tous les lecteurs (même réglage que le sélecteur de l'accueil).</p>
+    <dl class="algo-status">
+      <div><dt>Demi-vie des interactions</dt><dd>${formatAny(r.half_life_days)} jours</dd></div>
+      <div><dt>Plafond du score (utilisateur, contenu)</dt><dd>${formatAny(r.score_cap)}</dd></div>
+      <div><dt>Poids par type de contenu</dt><dd>${escapeHtml(tw)}</dd></div>
+      <div><dt>Vidéo « déjà vue » à partir de</dt><dd>${formatAny(r.video_seen_completion * 100)} % ou score &gt; 0</dd></div>
+    </dl>`;
+  el.hidden = false;
+}
+
 function renderFamilies() {
+  renderRules();
   const container = document.getElementById("families");
   const families = [...(state.families || [])];
   const algos = state.algorithms || [];
@@ -191,7 +255,7 @@ async function activate(card, button) {
 
     if (res.ok) {
       // Message affiché après le rechargement de la page
-      sessionStorage.setItem("flash", "Algorithme activé");
+      sessionStorage.setItem("flash", "Algorithme activé pour les articles et les vidéos de tous les lecteurs");
       window.location.reload();
       return;
     }
@@ -242,7 +306,7 @@ requireAdmin()
     if (flash) { sessionStorage.removeItem("flash"); showToast(flash); }
 
     try {
-      const result = await fetchAdminData("/admin/algorithms", "mock-algorithms.json?v=1");
+      const result = await fetchAdminData("/admin/algorithms", "mock-algorithms.json?v=2");
       state = result.data;
       demo = result.demo;
       renderFamilies();

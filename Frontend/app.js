@@ -17,10 +17,14 @@ async function track(news_id, event_type) {
 // ---------- 3. Petits outils d'affichage ----------
 // Libellés lisibles des stratégies renvoyées par l'API
 const STRATEGY_LABELS = {
+  popularity: "Tendances",
   popularity_ranker: "Tendances",
   cold_start: "Tendances",
   tfidf: "Selon vos lectures (TF-IDF)",
   embedding: "Selon vos lectures (sémantique)",
+  embedding_mmr: "Selon vos lectures (sémantique, diversifié)",
+  knn: "Les lecteurs qui vous ressemblent ont aimé",
+  mf_sgd: "D'après vos goûts (factorisation)",
 };
  
 // Boutons J'aime / Partager (classes "like" et "share" : l'écouteur délégué en dépend)
@@ -171,17 +175,31 @@ algoSelect.addEventListener("change", async () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ algorithm: algoSelect.value }),
   });
-  showToast(res.ok ? "Algorithme appliqué à tous les utilisateurs" : "Changement refusé");
+  showToast(res.ok ? "Algorithme appliqué aux articles et aux vidéos de tous les lecteurs" : "Changement refusé");
   loadRecommendations({ fade: true });
+  document.dispatchEvent(new CustomEvent("algorithm-changed"));   // videos.js recharge ses vidéos
 });
+
+// Admin : options du sélecteur = algorithmes RÉELS du serveur (même liste et même ordre que la page Algorithmes)
+async function loadAlgorithmOptions() {
+  try {
+    const res = await authFetch(`${API}/admin/algorithms/list`);
+    if (!res.ok) return;                         // on garde la liste de secours du HTML
+    const data = await res.json();
+    algoSelect.innerHTML = (data.algorithms || []).map(a =>
+      `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join("");
+    algoSelect.value = data.active;
+  } catch { /* liste de secours */ }
+}
  
 // ---------- 8. Démarrage ----------
 // Sans jeton : on part tout de suite sur login.html, avant même d'afficher quoi que ce soit
 if (!localStorage.getItem("token")) {
   window.location.replace("login.html");
 } else {
-  fetchMe().then(me => {
+  fetchMe().then(async me => {
     renderHeader(me);
+    if (me && me.role === "admin") await loadAlgorithmOptions();
     loadRecommendations();
     loadNews();
   }).catch(() => {

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <a class="skip-link" href="#contenu">Aller au contenu</a>
@@ -21,9 +21,14 @@
         <button id="logout" class="btn-link" type="button">Se déconnecter</button>
         <label class="algo-tool admin-only" for="algo" hidden>
           <span class="algo-label">Algorithme&nbsp;:</span>
+          <!-- Liste de secours : remplacée au chargement par GET /admin/algorithms/list (même liste que la page Algorithmes) -->
           <select id="algo">
+            <option value="popularity">Popularité</option>
             <option value="tfidf">TF-IDF</option>
             <option value="embedding">Embeddings</option>
+            <option value="embedding_mmr">Embeddings + MMR</option>
+            <option value="knn">Voisins (kNN, Pearson)</option>
+            <option value="mf_sgd">Factorisation (SGD)</option>
           </select>
         </label>
       </div>
@@ -80,6 +85,11 @@
           <div class="sk-card"><div class="sk sk-line sk-short"></div><div class="sk sk-title"></div><div class="sk sk-line"></div><div class="sk sk-line sk-mid"></div></div>
         </div>
       </div>
+
+      <section id="videos-section" class="videos-section" aria-labelledby="videos-title" hidden>
+        <h2 id="videos-title" class="section-title">Vidéos</h2>
+        <ul id="videos-grid" class="videos-grid"></ul>
+      </section>
     </section>
 
     <aside class="side-col" aria-labelledby="reco-title">
@@ -142,9 +152,28 @@
     </div>
   </footer>
 
+  <!-- Lecteur vidéo (géré par videos.js) -->
+  <dialog id="video-modal" class="video-modal" aria-labelledby="video-modal-title">
+    <div class="video-modal-inner">
+      <div class="video-modal-head">
+        <div>
+          <p id="video-modal-meta" class="video-modal-meta"></p>
+          <h2 id="video-modal-title" class="video-modal-title"></h2>
+        </div>
+        <button id="video-close" class="video-close" type="button" aria-label="Fermer le lecteur">×</button>
+      </div>
+      <div id="video-player-host" class="video-player-host"></div>
+      <div class="card-actions video-modal-actions">
+        <button id="video-like" class="like" type="button" aria-pressed="false">J'aime</button>
+        <button id="video-share" class="share" type="button">Partager</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="common.js?v=1"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=7"></script>
+  <script src="videos.js?v=3"></script>
 </body>
 </html>

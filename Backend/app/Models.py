@@ -3,6 +3,13 @@ from sqlalchemy import Column, String, Text, Float, ForeignKey, DateTime, func, 
 from sqlalchemy.orm import Mapped, mapped_column
 from .DB import Base
 from pgvector.sqlalchemy import Vector   # en haut du fichier
+from sqlalchemy import Column, String, Text, Integer, Float, DateTime, ForeignKey, Index, func
+from pgvector.sqlalchemy import Vector
+from datetime import datetime
+from typing import Optional
+from sqlalchemy import String, Text, Integer, Float, DateTime, ForeignKey, Index, func
+from sqlalchemy.orm import Mapped, mapped_column
+from pgvector.sqlalchemy import Vector
 
 
 class User(Base):
@@ -51,3 +58,37 @@ class AppSetting(Base):
     __tablename__ = "app_settings"
     key: Mapped[str] = mapped_column(String(50), primary_key=True)
     value: Mapped[str] = mapped_column(Text)    
+
+
+
+
+class Video(Base):
+    __tablename__ = "videos"
+
+    id:            Mapped[str] = mapped_column(String(20), primary_key=True)   # ID YouTube
+    title:         Mapped[str] = mapped_column(Text)
+    description:   Mapped[Optional[str]] = mapped_column(Text)
+    tags:          Mapped[Optional[str]] = mapped_column(Text)
+    category:      Mapped[Optional[str]] = mapped_column(String(50), index=True)
+    duration_s:    Mapped[int] = mapped_column(Integer)
+    thumbnail_url: Mapped[Optional[str]] = mapped_column(Text)
+    embed_url:     Mapped[str] = mapped_column(Text)
+    published_at:  Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), index=True)
+    embedding = mapped_column(Vector(384), nullable=True)
+
+
+class VideoEvent(Base):
+    __tablename__ = "video_events"
+
+    id:            Mapped[int] = mapped_column(primary_key=True)
+    user_id:       Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    session_id:    Mapped[Optional[str]] = mapped_column(String(64))
+    video_id:      Mapped[str] = mapped_column(ForeignKey("videos.id"), index=True)
+    event_type:    Mapped[str] = mapped_column(String(30))
+    position_s:    Mapped[Optional[float]] = mapped_column(Float)
+    from_s:        Mapped[Optional[float]] = mapped_column(Float)
+    to_s:          Mapped[Optional[float]] = mapped_column(Float)
+    watch_seconds: Mapped[Optional[float]] = mapped_column(Float)
+    ts:            Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    __table_args__ = (Index("ix_video_events_user_video", "user_id", "video_id"),)

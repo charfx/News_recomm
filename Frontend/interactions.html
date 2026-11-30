@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <a class="skip-link" href="#contenu">Aller au contenu</a>
@@ -42,8 +42,9 @@
     <div class="admin-head">
       <h2 class="section-title">Interactions des lecteurs</h2>
       <p class="admin-intro">
-        Toutes les recommandations partent de ces signaux : clics, « J'aime », partages…
-        Chaque événement ajoute un score à une case de la matrice utilisateurs × articles, que les algorithmes exploitent ensuite.
+        Toutes les recommandations partent de ces signaux : clics et « J'aime » sur les articles,
+        lecture, progression et partages sur les vidéos. Chaque interaction ajoute un score à une case
+        de la matrice utilisateurs × contenus, que les algorithmes exploitent ensuite.
       </p>
       <p id="demo-banner" class="demo-banner" hidden>
         <strong>Données de démonstration</strong> — l'API d'administration n'est pas encore disponible, les chiffres affichés sont factices.
@@ -53,6 +54,18 @@
     <p id="load-error" class="empty" hidden></p>
 
     <div id="dashboard" aria-busy="true">
+      <!-- Onglets : même tableau de bord pour les articles et les vidéos -->
+      <div class="dash-tabs" role="tablist" aria-label="Type de contenu">
+        <button type="button" role="tab" id="tab-news" aria-controls="panel-news" aria-selected="true">
+          Articles <span class="tab-count" id="tab-news-count"></span>
+        </button>
+        <button type="button" role="tab" id="tab-videos" aria-controls="panel-videos" aria-selected="false" tabindex="-1">
+          Vidéos <span class="tab-count" id="tab-videos-count"></span>
+        </button>
+      </div>
+
+      <!-- ================= Panneau ARTICLES ================= -->
+      <div id="panel-news" role="tabpanel" aria-labelledby="tab-news">
       <!-- Chiffres clés -->
       <section aria-labelledby="kpi-title">
         <h2 id="kpi-title" class="section-title">Chiffres clés</h2>
@@ -111,6 +124,66 @@
           </p>
         </section>
       </div>
+      </div>
+
+      <!-- ================= Panneau VIDÉOS ================= -->
+      <div id="panel-videos" role="tabpanel" aria-labelledby="tab-videos" hidden>
+        <section aria-labelledby="v-kpi-title">
+          <h2 id="v-kpi-title" class="section-title">Chiffres clés</h2>
+          <div id="v-kpis" class="kpi-row kpi-row--5"></div>
+          <p class="explain">
+            Le temps de visionnage est mesuré par les « heartbeats » envoyés toutes les 10 s de lecture.
+            La densité se lit comme pour les articles : part des cases remplies dans la matrice utilisateurs × vidéos.
+          </p>
+        </section>
+
+        <div class="dash-grid">
+          <section class="dash-block" aria-labelledby="v-type-title">
+            <h2 id="v-type-title" class="section-title">Par type d'événement</h2>
+            <ul id="v-by-type" class="hbars"></ul>
+            <p class="explain">
+              Le lecteur envoie des signaux fins : lecture, pause, sauts avant / arrière, paliers de progression.
+              Les heartbeats techniques sont exclus du comptage.
+            </p>
+          </section>
+
+          <section class="dash-block" aria-labelledby="v-day-title">
+            <h2 id="v-day-title" class="section-title">Événements par jour</h2>
+            <div id="v-by-day"></div>
+            <p class="explain">
+              Comme pour les articles, le score d'une vidéo perd la moitié de son poids tous les 7 jours (demi-vie).
+            </p>
+          </section>
+
+          <section class="dash-block" aria-labelledby="v-top-title">
+            <h2 id="v-top-title" class="section-title">Top 5 des vidéos</h2>
+            <ol id="v-top-items" class="top-list"></ol>
+            <p class="explain">
+              Somme des scores de tous les spectateurs. C'est le classement de popularité utilisé pour
+              recommander des vidéos à un nouvel utilisateur (démarrage à froid).
+            </p>
+          </section>
+
+          <section class="dash-block" aria-labelledby="v-funnel-title">
+            <h2 id="v-funnel-title" class="section-title">Entonnoir de visionnage</h2>
+            <ul id="v-funnel" class="hbars"></ul>
+            <p class="explain">
+              Nombre de couples (spectateur, vidéo) ayant atteint chaque étape. Une vidéo terminée (+3),
+              aimée (+3) ou partagée (+4) pèse lourd ; un abandon avant 10 % compte négativement (−1).
+            </p>
+          </section>
+
+          <section class="dash-block dash-block--wide" aria-labelledby="v-matrix-title">
+            <h2 id="v-matrix-title" class="section-title">Matrice utilisateurs × vidéos</h2>
+            <div id="v-matrix" class="matrix-scroll"></div>
+            <div class="matrix-legend" id="v-matrix-legend"></div>
+            <p class="explain">
+              Chaque case est le score implicite d'un spectateur pour une vidéo (complétion, fin, retours en arrière,
+              « J'aime », partage), pondéré par la fraîcheur. C'est ce score qui nourrit le profil utilisateur.
+            </p>
+          </section>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -157,6 +230,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="common.js?v=1"></script>
-  <script src="interactions.js?v=1"></script>
+  <script src="interactions.js?v=2"></script>
 </body>
 </html>

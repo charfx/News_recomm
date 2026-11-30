@@ -11,9 +11,20 @@ const NEUTRAL = "rgb(236,231,220)";
 // Libellés français des types d'événements
 const EVENT_LABELS = {
   click: "Clic", like: "J'aime", share: "Partage", dislike: "Je n'aime pas", skip: "Ignoré",
+  // vidéos
+  play: "Lecture", pause: "Pause", ended: "Terminée", heartbeat: "Heartbeat",
+  seek_forward: "Saut avant", seek_backward: "Retour arrière",
+  progress_25: "Palier 25 %", progress_50: "Palier 50 %", progress_75: "Palier 75 %",
+};
+
+const FUNNEL_LABELS = {
+  play: "Lancée", progress_25: "25 % atteint", progress_50: "50 % atteint",
+  progress_75: "75 % atteint", ended: "Terminée", like: "Aimée", share: "Partagée",
 };
 
 const fmt = n => Number(n).toLocaleString("fr-FR");
+const pct = (x, digits = 0) =>
+  `${(x * 100).toLocaleString("fr-FR", { maximumFractionDigits: digits })} %`;
 
 // ---------- 1. Infobulle partagée ----------
 const tooltip = document.getElementById("tooltip");
@@ -42,14 +53,9 @@ document.addEventListener("mousemove", e => {
 });
 
 // ---------- 2. Chiffres clés ----------
-function renderKpis(k) {
-  const items = [
-    [fmt(k.users), "Utilisateurs"],
-    [fmt(k.items), "Articles"],
-    [fmt(k.events), "Événements"],
-    [`${(k.density * 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`, "Densité de la matrice"],
-  ];
-  document.getElementById("kpis").innerHTML = items.map(([value, label]) => `
+// items = [[valeur affichée, libellé], ...]
+function renderKpis(elementId, items) {
+  document.getElementById(elementId).innerHTML = items.map(([value, label]) => `
     <div class="kpi">
       <div class="kpi-value">${escapeHtml(value)}</div>
       <div class="kpi-label">${escapeHtml(label)}</div>
@@ -93,8 +99,8 @@ function niceMax(value) {
   return nice * pow;
 }
 
-function renderByDay(days) {
-  const el = document.getElementById("by-day");
+function renderByDay(elementId, days) {
+  const el = document.getElementById(elementId);
   if (!days.length) { el.innerHTML = `<p class="empty">Aucune donnée.</p>`; return; }
 
   // Dimensions du dessin (le SVG s'adapte ensuite à la largeur grâce au viewBox)
@@ -141,19 +147,36 @@ function renderByDay(days) {
     </svg>`;
 }
 
-// ---------- 5. Top 10 des articles ----------
-function renderTopItems(items) {
-  const el = document.getElementById("top-items");
+// ---------- 5. Top articles / top vidéos ----------
+function renderTopItems(elementId, items, n, renderTitle) {
+  const el = document.getElementById(elementId);
   if (!items.length) { el.innerHTML = `<li class="empty">Aucune donnée.</li>`; return; }
-  el.innerHTML = items.slice(0, 10).map(a => `
+  el.innerHTML = items.slice(0, n).map(a => `
     <li>
-      <span class="top-title">
-        <span class="cat">${escapeHtml(a.category)}</span>
-        ${escapeHtml(a.title)}
-      </span>
+      ${renderTitle(a)}
       <span class="top-score">${fmt(a.score)}</span>
     </li>`).join("");
 }
+
+const articleTitle = a => `
+  <span class="top-title">
+    <span class="cat">${escapeHtml(a.category)}</span>
+    ${escapeHtml(a.title)}
+  </span>`;
+
+const videoTitle = v => {
+  const thumb = v.thumbnail_url || `https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/hqdefault.jpg`;
+  const viewers = `${fmt(v.viewers)} spectateur${v.viewers > 1 ? "s" : ""}`;
+  return `
+    <span class="top-video">
+      <img src="${escapeHtml(thumb)}" alt="" loading="lazy" width="96" height="54">
+      <span class="top-title">
+        <span class="cat">${escapeHtml(v.category || "")}</span>
+        ${escapeHtml(v.title)}
+        <span class="top-meta">${viewers} · complétion moyenne ${pct(v.completion)}</span>
+      </span>
+    </span>`;
+};
 
 // ---------- 6. Matrice user × item (heatmap) ----------
 // Mélange deux couleurs RVB : t = 0 → a, t = 1 → b
@@ -169,12 +192,12 @@ function cellColor(value, maxAbs) {
   return mix(COLOR_MID, value > 0 ? COLOR_POS : COLOR_NEG, t);
 }
 
-function renderMatrix(matrix) {
-  const el = document.getElementById("matrix");
+function renderMatrix(elementId, legendId, matrix, noun = "article") {
+  const el = document.getElementById(elementId);
   const users = matrix.users || [], items = matrix.items || [], values = matrix.values || [];
   if (!users.length || !items.length) { el.innerHTML = `<p class="empty">Aucune interaction.</p>`; return; }
 
-  const maxAbs = Math.max(1, ...values.flat().map(v => Math.abs(v)));
+  const maxAbs = Math.max(0, ...values.flat().map(v => Math.abs(v))) || 1;
 
   const head = items.map(it => `
     <th scope="col" title="${escapeHtml(it.title)}"><span>${escapeHtml(it.title)}</span></th>`).join("");
@@ -190,13 +213,13 @@ function renderMatrix(matrix) {
   }).join("");
 
   el.innerHTML = `
-    <table class="matrix" aria-label="Score de chaque utilisateur pour chaque article">
+    <table class="matrix" aria-label="Score de chaque utilisateur pour chaque ${escapeHtml(noun)}">
       <thead><tr><td></td>${head}</tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
 
   // Légende : rampe de couleurs de -max à +max
-  document.getElementById("matrix-legend").innerHTML = `
+  document.getElementById(legendId).innerHTML = `
     <span>${fmt(-maxAbs)}</span>
     <span class="ramp" style="background:linear-gradient(90deg, ${mix(COLOR_MID, COLOR_NEG, 1)}, ${NEUTRAL} 50%, ${mix(COLOR_MID, COLOR_POS, 1)})"></span>
     <span>+${fmt(maxAbs)}</span>
@@ -204,28 +227,103 @@ function renderMatrix(matrix) {
 }
 
 // ---------- 7. Assemblage ----------
-function renderDashboard(data) {
-  renderKpis(data.kpis || { users: 0, items: 0, events: 0, density: 0 });
+function byTypeRows(byType) {
+  const total = byType.reduce((s, t) => s + t.count, 0) || 1;
+  return byType.map(t => {
+    const label = EVENT_LABELS[t.event_type] || t.event_type;
+    return {
+      label,
+      value: t.count,
+      tip: `<strong>${escapeHtml(label)}</strong><br>${fmt(t.count)} événements (${Math.round(t.count / total * 100)} %)`,
+    };
+  });
+}
 
-  const total = (data.by_type || []).reduce((s, t) => s + t.count, 0) || 1;
-  renderHBars("by-type", (data.by_type || []).map(t => ({
-    label: EVENT_LABELS[t.event_type] || t.event_type,
-    value: t.count,
-    tip: `<strong>${escapeHtml(EVENT_LABELS[t.event_type] || t.event_type)}</strong><br>${fmt(t.count)} événements (${Math.round(t.count / total * 100)} %)`,
-  })));
-
-  renderByDay(data.by_day || []);
-  renderTopItems(data.top_items || []);
-
+function renderNewsPanel(data) {
+  const k = data.kpis || { users: 0, items: 0, events: 0, density: 0 };
+  renderKpis("kpis", [
+    [fmt(k.users), "Utilisateurs"],
+    [fmt(k.items), "Articles"],
+    [fmt(k.events), "Événements"],
+    [pct(k.density, 2), "Densité de la matrice"],
+  ]);
+  renderHBars("by-type", byTypeRows(data.by_type || []));
+  renderByDay("by-day", data.by_day || []);
+  renderTopItems("top-items", data.top_items || [], 10, articleTitle);
   renderHBars("top-categories", (data.top_categories || []).map(c => ({
     label: c.category,
     value: c.score,
     tip: `<strong>${escapeHtml(c.category)}</strong><br>Score cumulé : ${fmt(c.score)}`,
   })));
+  renderMatrix("matrix", "matrix-legend", data.matrix || {}, "article");
+  document.getElementById("tab-news-count").textContent = fmt(k.events);
+}
 
-  renderMatrix(data.matrix || {});
+function renderVideoPanel(v) {
+  const k = v.kpis || { users: 0, items: 0, events: 0, density: 0, watch_minutes: 0 };
+  renderKpis("v-kpis", [
+    [fmt(k.users), "Spectateurs"],
+    [fmt(k.items), "Vidéos vues"],
+    [fmt(k.events), "Événements"],
+    [`${fmt(k.watch_minutes || 0)} min`, "Temps de visionnage"],
+    [pct(k.density, 2), "Densité de la matrice"],
+  ]);
+  renderHBars("v-by-type", byTypeRows(v.by_type || []));
+  renderByDay("v-by-day", v.by_day || []);
+  renderTopItems("v-top-items", v.top_items || [], 5, videoTitle);
+
+  // Entonnoir : chaque étape rapportée au nombre de lectures lancées
+  const funnel = v.funnel || [];
+  const started = (funnel.find(s => s.step === "play") || {}).count || 0;
+  renderHBars("v-funnel", funnel.map(s => {
+    const label = FUNNEL_LABELS[s.step] || s.step;
+    const share = started ? ` — ${pct(s.count / started)} des lectures` : "";
+    return { label, value: s.count, tip: `<strong>${escapeHtml(label)}</strong><br>${fmt(s.count)} couples spectateur × vidéo${share}` };
+  }));
+
+  renderMatrix("v-matrix", "v-matrix-legend", v.matrix || {}, "vidéo");
+  document.getElementById("tab-videos-count").textContent = fmt(k.events);
+}
+
+function renderDashboard(data) {
+  renderNewsPanel(data);
+  renderVideoPanel(data.videos || {});
   document.getElementById("dashboard").setAttribute("aria-busy", "false");
 }
+
+// ---------- 7 bis. Onglets Articles / Vidéos ----------
+const TABS = ["news", "videos"];
+
+function selectTab(name, focus = false) {
+  TABS.forEach(t => {
+    const tab = document.getElementById(`tab-${t}`);
+    const on = t === name;
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+    document.getElementById(`panel-${t}`).hidden = !on;
+    if (on && focus) tab.focus();
+  });
+  try { sessionStorage.setItem("interactionsTab", name); } catch { /* stockage indisponible */ }
+  history.replaceState(null, "", name === "videos" ? "#videos" : location.pathname);
+}
+
+TABS.forEach((t, i) => {
+  const tab = document.getElementById(`tab-${t}`);
+  tab.addEventListener("click", () => selectTab(t));
+  tab.addEventListener("keydown", e => {             // flèches gauche / droite entre les onglets
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const next = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+    selectTab(next, true);
+  });
+});
+
+(() => {
+  let initial = location.hash === "#videos" ? "videos" : null;
+  if (!initial) {
+    try { initial = sessionStorage.getItem("interactionsTab"); } catch { /* stockage indisponible */ }
+  }
+  selectTab(TABS.includes(initial) ? initial : "news");
+})();
 
 function showLoadError(text) {
   document.getElementById("dashboard").hidden = true;

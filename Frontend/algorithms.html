@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <a class="skip-link" href="#contenu">Aller au contenu</a>
@@ -43,13 +43,17 @@
     <div class="admin-head">
       <h2 class="section-title">Algorithmes de recommandation</h2>
       <p class="admin-intro">
-        Chaque carte décrit un algorithme : son principe, ses étapes, sa formule, ses limites et son code.
-        Réglez ses paramètres puis cliquez sur « Activer » : il sera utilisé pour calculer la colonne « Pour vous » de tous les lecteurs.
+        Les algorithmes réellement utilisés par la plateforme. Chaque carte est fournie par le serveur :
+        principe, étapes, formule, limites, paramètres effectivement utilisés, état en direct et code source.
+        « Activer » applique l'algorithme aux articles et aux vidéos de tous les lecteurs — exactement
+        comme le sélecteur « Algorithme » de la page d'accueil.
       </p>
       <p id="demo-banner" class="demo-banner" hidden>
         <strong>Données de démonstration</strong> — l'API d'administration n'est pas encore disponible, les informations affichées sont factices.
       </p>
     </div>
+
+    <section id="pipeline-rules" class="pipeline-rules" aria-label="Règles communes à tous les algorithmes" hidden></section>
 
     <div id="families" aria-busy="true">
       <p class="empty">Chargement des algorithmes…</p>
@@ -96,6 +100,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="common.js?v=1"></script>
-  <script src="algorithms.js?v=1"></script>
+  <script src="algorithms.js?v=2"></script>
 </body>
 </html>
